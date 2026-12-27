@@ -127,8 +127,6 @@ class DebugCommands {
                 ((handler == null) ? ChatColor.RED + "None" : ChatColor.WHITE + handler.getClass().getName()));
         sender.sendMessage(ChatColor.YELLOW + "Permission [train.coasters.use]: " +
                 (TCCoastersPermissions.USE.has(sender) ? ChatColor.GREEN + "Yes" : ChatColor.RED + "No"));
-        sender.sendMessage(ChatColor.YELLOW + "Permission [train.coasters.plotsquared.use]: " +
-                (TCCoastersPermissions.PLOTSQUARED_USE.has(sender) ? ChatColor.GREEN + "Yes" : ChatColor.RED + "No"));
         sender.sendMessage(ChatColor.YELLOW + "Selected Mode: " + state.getMode().getName());
     }
 

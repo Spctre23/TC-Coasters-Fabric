@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import java.util.logging.Level;
 
 import com.bergerkiller.bukkit.coasters.editor.PlayerRegionViewRange;
 import com.bergerkiller.bukkit.coasters.editor.TCCoastersDisplay;
@@ -27,9 +26,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.bergerkiller.bukkit.coasters.commands.TCCoastersCommands;
@@ -66,7 +63,6 @@ public class TCCoasters extends PluginBase {
     private static final int DEFAULT_PARTICLE_VIEW_RANGE = 64;
     private static final int DEFAULT_MAXIMUM_PARTICLE_COUNT = 3000;
     private static final boolean DEFAULT_MAXIMUM_PARTICLE_WARNING = false;
-    private static final boolean DEFAULT_PLOTSQUARED_ENABLED = false;
     private static final boolean DEFAULT_LIGHTAPI_ENABLED = true;
     private static final boolean DEFAULT_LEASH_GLITCH_FIX = false;
     private Task worldUpdateTask, runQueuedTasksTask, updatePlayerEditStatesTask, autosaveTask;
@@ -88,12 +84,10 @@ public class TCCoasters extends PluginBase {
     private int maximumParticleViewRange = DEFAULT_PARTICLE_VIEW_RANGE;
     private int maximumParticleCount = DEFAULT_MAXIMUM_PARTICLE_COUNT;
     private boolean maximumParticleWarning = DEFAULT_MAXIMUM_PARTICLE_WARNING;
-    private boolean plotSquaredEnabled = DEFAULT_PLOTSQUARED_ENABLED;
     private boolean lightAPIEnabled = DEFAULT_LIGHTAPI_ENABLED;
     private boolean fixLeashGlitch = DEFAULT_LEASH_GLITCH_FIX;
-    private boolean lightAPIFound = false;
+    private boolean lightRegistered = false;
     private boolean isDisabled = false;
-    private Listener plotSquaredHandler = null;
     private File importFolder, exportFolder;
 
     public void unloadWorld(World world) {
@@ -409,15 +403,6 @@ public class TCCoasters extends PluginBase {
     }
 
     /**
-     * Whether PlotSquared is enabled in the configuration and the plugin is loaded
-     * 
-     * @return True if plot squared is enabled
-     */
-    public boolean isPlotSquaredEnabled() {
-        return this.plotSquaredEnabled && this.plotSquaredHandler != null;
-    }
-
-    /**
      * Gets the default particle view range. Players can see particles when
      * below this distance away from a particle. Players can set a different
      * view range for themselves too, so this is a default/initial value.
@@ -468,6 +453,11 @@ public class TCCoasters extends PluginBase {
     }
 
     @Override
+    protected String getPluginConfigName() {
+        return "tccoasters.plugin.yml";
+    }
+
+    @Override
     public void onLoad() {
         // Load configuration
         FileConfiguration config = new FileConfiguration(this);
@@ -500,11 +490,7 @@ public class TCCoasters extends PluginBase {
         this.maximumParticleCount = config.get("maximumParticleCount", DEFAULT_MAXIMUM_PARTICLE_COUNT);
         config.setHeader("maximumParticleWarning", "\nWhether to send a warning message to the player when the maximum number of particles is exceeded");
         this.maximumParticleWarning = config.get("maximumParticleWarning", DEFAULT_MAXIMUM_PARTICLE_WARNING);
-        config.setHeader("plotSquaredEnabled", "\nWhether track editing permission integration with PlotSquared is enabled");
-        config.addHeader("plotSquaredEnabled", "Players will be unable to edit coasters outside of their personal plot");
-        config.addHeader("plotSquaredEnabled", "Give players the 'train.coasters.plotsquared.use' permission to use TCC in their plots");
-        this.plotSquaredEnabled = config.get("plotSquaredEnabled", DEFAULT_PLOTSQUARED_ENABLED);
-        config.setHeader("lightAPIEnabled", "\nWhether the light track object is made available when LightAPI is detected");
+        config.setHeader("lightAPIEnabled", "\nWhether the light track object is made available. Uses invisible light blocks, sky light is not supported");
         this.lightAPIEnabled = config.get("lightAPIEnabled", DEFAULT_LIGHTAPI_ENABLED);
         config.setHeader("priority", "\nWhether TC-Coasters track have priority over other rail types, like vanilla track");
         boolean priority = config.get("priority", false);
@@ -525,14 +511,10 @@ public class TCCoasters extends PluginBase {
         // Loads/activates the tcc-power signs
         powerSignAction.initPowerMeta();
 
-        // Before loading coasters, detect LightAPI
-        // We don't know yet it has enabled, but we'll assume that it will.
-        // Check this isnt the legacy LightAPI as it does not work at all
-        {
-            Plugin plugin = Bukkit.getPluginManager().getPlugin("LightAPI");
-            if (plugin != null && !plugin.getDescription().getMain().equals("ru.beykerykt.minecraft.lightapi.bukkit.impl.BukkitPlugin")) {
-                this.updateDependency(plugin, plugin.getName(), true);
-            }
+        // Before loading coasters, so that the lights in them are recognized
+        if (this.lightAPIEnabled) {
+            TrackCSV.registerEntry(TrackObjectTypeLight.CSVEntry::new);
+            this.lightRegistered = true;
         }
 
         // When API is supported, make the tcc-max-view available
@@ -561,14 +543,6 @@ public class TCCoasters extends PluginBase {
 
         this.listener.enable();
         this.interactionListener.enable();
-
-        // LightAPI may not have enabled right, correct for this
-        {
-            Plugin plugin = Bukkit.getPluginManager().getPlugin("LightAPI");
-            if (plugin != null) {
-                this.updateDependency(plugin, plugin.getName(), plugin.isEnabled());
-            }
-        }
 
         // Load all coasters from csv
         // Note that if between onLoad and enable rails are queried, these worlds
@@ -630,6 +604,10 @@ public class TCCoasters extends PluginBase {
             for (World world : Bukkit.getWorlds()) {
                 unloadWorld(world);
             }
+            if (this.lightRegistered) {
+                this.lightRegistered = false;
+                TrackCSV.unregisterEntry(TrackObjectTypeLight.CSVEntry::new);
+            }
         } finally {
             // At this point everything is disabled
             // Guarantee nobody will touch TCC again by explicitly CLEARING all worlds
@@ -675,54 +653,6 @@ public class TCCoasters extends PluginBase {
     }
 
     @Override
-    public void updateDependency(Plugin plugin, String pluginName, boolean enabled) {
-        if (pluginName.equals("PlotSquared")) {
-            boolean available = enabled && this.plotSquaredEnabled;
-            if (available != (this.plotSquaredHandler != null)) {
-                if (available) {
-                    // Version 4 or version 5?
-                    // Could inspect plugin description, but this is more reliable
-                    int plotsquared_version;
-                    try {
-                        Class<?> locationClass = Class.forName("com.plotsquared.core.location.Location");
-                        try {
-                            locationClass.getDeclaredMethod("at", String.class, int.class, int.class, int.class);
-                            plotsquared_version = 6; // Immutable Location with static at method since v6
-                        } catch (Throwable t) {
-                            plotsquared_version = 5; // Mutable Location with constructor
-                        }
-                    } catch (Throwable t) {
-                        plotsquared_version = 4;
-                    }
-
-                    if (plotsquared_version == 6) {
-                        this.plotSquaredHandler = new PlotSquaredHandler_v6(this);
-                    } else if (plotsquared_version == 5) {
-                        this.plotSquaredHandler = new PlotSquaredHandler_v5(this);
-                    } else {
-                        this.plotSquaredHandler = new PlotSquaredHandler_v4(this);
-                    }
-                    this.register(this.plotSquaredHandler);
-                    this.log(Level.INFO, "PlotSquared support enabled!");
-                } else {
-                    CommonUtil.unregisterListener(this.plotSquaredHandler);
-                    this.plotSquaredHandler = null;
-                    this.log(Level.INFO, "PlotSquared support disabled!");
-                }
-            }
-        } else if (pluginName.equals("LightAPI") && ((enabled && lightAPIEnabled) != lightAPIFound)) {
-            lightAPIFound = (enabled && lightAPIEnabled);
-            if (lightAPIFound) {
-                log(Level.INFO, "LightAPI detected, the Light track object is now available");
-                TrackCSV.registerEntry(TrackObjectTypeLight.CSVEntry::new);
-            } else {
-                log(Level.INFO, "LightAPI disabled, the Light track object is no longer available");
-                TrackCSV.unregisterEntry(TrackObjectTypeLight.CSVEntry::new);
-            }
-        }
-    }
-
-    @Override
     public void permissions() {
         this.loadPermissions(TCCoastersPermissions.class);
     }
@@ -753,12 +683,7 @@ public class TCCoasters extends PluginBase {
     }
 
     public boolean hasUsePermission(CommandSender sender) {
-        if (!TCCoastersPermissions.USE.has(sender)) {
-            if (!this.isPlotSquaredEnabled() || !TCCoastersPermissions.PLOTSQUARED_USE.has(sender)) {
-                return false;
-            }
-        }
-        return true;
+        return TCCoastersPermissions.USE.has(sender);
     }
 
     public PlayerEditTool getHeldTool(Player player) {
@@ -922,13 +847,12 @@ public class TCCoasters extends PluginBase {
         @Override
         public void run() {
             synchronized (TCCoasters.this) {
-                Iterator<PlayerEditState> iter = editStates.values().iterator();
-                while (iter.hasNext()) {
-                    PlayerEditState state = iter.next();
+                // Copy, because an update can create the edit state of another player that views the track
+                for (PlayerEditState state : new ArrayList<PlayerEditState>(editStates.values())) {
                     if (TCCoastersUtil.isPlayerConnected(state.getPlayer())) {
                         state.update();
                     } else {
-                        iter.remove();
+                        editStates.remove(state.getPlayer(), state);
                     }
                 }
             }

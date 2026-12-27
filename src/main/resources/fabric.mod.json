@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "tccoasters",
+  "version": "${version}",
+  "name": "TC-Coasters",
+  "description": "Add-on for TrainCarts that adds free-form rollercoaster track. Server-side only: players can join with an unmodified client.",
+  "authors": ["bergerkiller"],
+  "contact": {
+    "homepage": "https://wiki.traincarts.net/p/TC_Coasters",
+    "sources": "https://github.com/bergerhealer/TC-Coasters"
+  },
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "traincarts-addon": ["com.bergerkiller.bukkit.coasters.fabric.TCCoastersMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "traincarts": "*",
+    "traincarts-addon-api": "*"
+  }
+}

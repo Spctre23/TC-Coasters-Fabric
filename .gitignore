@@ -46,3 +46,8 @@ manifest.mf
 */src/main/lombok
 /target/
 /bin/
+
+# Gradle and Fabric
+.gradle/
+.fabric/
+run/

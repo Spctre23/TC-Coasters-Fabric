@@ -1,0 +1,36 @@
+[versions]
+# Keep these the same as those of TrainCarts-Fabric
+minecraft = "26.3"
+fabric-loader = "0.20.1"
+fabric-api = "0.170.0+26.3"
+fabric-loom = "1.20.2"
+fabric-installer = "2.0.1"
+cloud = "2.1.0"
+cloud-minecraft = "2.0.1"
+geantyref = "1.3.16"
+adventure = "4.25.0"
+junit = "4.13.2"
+junit-engine = "5.10.0"
+junit-platform = "1.10.0"
+
+opencsv = "4.0"
+commons-text = "1.1"
+
+[libraries]
+minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
+fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
+fabric-loader-junit = { module = "net.fabricmc:fabric-loader-junit", version.ref = "fabric-loader" }
+fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api" }
+cloud-core = { module = "org.incendo:cloud-core", version.ref = "cloud" }
+cloud-annotations = { module = "org.incendo:cloud-annotations", version.ref = "cloud" }
+cloud-minecraft-extras = { module = "org.incendo:cloud-minecraft-extras", version.ref = "cloud-minecraft" }
+geantyref = { module = "io.leangen.geantyref:geantyref", version.ref = "geantyref" }
+adventure-api = { module = "net.kyori:adventure-api", version.ref = "adventure" }
+opencsv = { module = "com.opencsv:opencsv", version.ref = "opencsv" }
+commons-text = { module = "org.apache.commons:commons-text", version.ref = "commons-text" }
+junit = { module = "junit:junit", version.ref = "junit" }
+junit-vintage = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit-engine" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-platform" }
+
+[plugins]
+loom = { id = "net.fabricmc.fabric-loom", version.ref = "fabric-loom" }

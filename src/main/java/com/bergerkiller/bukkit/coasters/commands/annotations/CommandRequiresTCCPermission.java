@@ -7,7 +7,7 @@ import java.lang.annotation.Target;
 
 /**
  * Declares a cloud-annotated method requires the sender has
- * the TC-Coasters or plotsquared use permissions.
+ * the TC-Coasters use permission.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

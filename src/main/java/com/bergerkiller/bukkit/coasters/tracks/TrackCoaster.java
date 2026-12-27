@@ -5,6 +5,8 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,7 +15,6 @@ import java.util.logging.Level;
 import com.bergerkiller.bukkit.coasters.TCCoastersUtil;
 import com.bergerkiller.bukkit.coasters.editor.history.ChangeCancelledException;
 import org.bukkit.entity.Player;
-import org.bukkit.util.FileUtil;
 import org.bukkit.util.Vector;
 
 import com.bergerkiller.bukkit.coasters.TCCoasters;
@@ -404,11 +405,12 @@ public class TrackCoaster implements CoasterWorldComponent, Lockable {
         // Attempt moving. If that fails, attempt a copy + delete.
         // Note that copy + delete is more dangerous, as it is not atomic.
         if (!tmpFile.renameTo(realFile)) {
-            if (FileUtil.copy(tmpFile, realFile)) {
+            try {
+                Files.copy(tmpFile.toPath(), realFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 tmpFile.delete();
-            } else {
+            } catch (IOException ex) {
                 this.getPlugin().getLogger().log(Level.SEVERE,
-                        "Failed to save coaster " + this.getName() + ": Failed to move or copy file");
+                        "Failed to save coaster " + this.getName() + ": Failed to move or copy file", ex);
             }
         }
     }

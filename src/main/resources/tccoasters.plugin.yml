@@ -1,0 +1,9 @@
+name: TCCoasters
+main: com.bergerkiller.bukkit.coasters.TCCoasters
+version: ${version}
+build: ${build}
+dev-url: https://github.com/bergerhealer/tc-coasters/
+description: Add-on for TrainCarts that adds free-form rollercoaster track
+authors: [bergerkiller]
+api-version: 1.13
+depend: [BKCommonLib, Train_Carts]
